@@ -1,0 +1,84 @@
+// UrbanVoice — Prisma schema
+// Citizen civic portal: announcements, issues, comments, admins, notifications.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  category    String   @default("general") // "event" | "alert" | "maintenance" | "general" | "safety"
+  priority    String   @default("normal")  // "low" | "normal" | "high" | "urgent"
+  ward        String?  // null = citywide
+  pinned      Boolean  @default(false)
+  expiresAt   DateTime?
+  authorName  String   @default("City Admin")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CityIssue {
+  id             String   @id @default(cuid())
+  ticketId       String   @unique // e.g., "URV-2026-00001"
+  title          String
+  description    String
+  category       String   @default("other") // pothole, streetlight, garbage, water, sewage, road, park, noise, other
+  ward           String?
+  locationText   String
+  lat            Float?
+  lng            Float?
+  reporterName   String?
+  reporterPhone  String?
+  reporterEmail  String?
+  isAnonymous    Boolean  @default(false)
+  imageUrl       String?  // base64 data URL
+  status         String   @default("submitted") // submitted | under-review | in-progress | resolved | rejected
+  priority       String   @default("normal")    // low | normal | high | urgent
+  assignedTo     String?
+  upvotes        Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  resolvedAt     DateTime?
+
+  comments IssueComment[]
+}
+
+model IssueComment {
+  id          String   @id @default(cuid())
+  issueId     String
+  issue       CityIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  authorName  String
+  authorRole  String   @default("citizen") // "citizen" | "admin"
+  content     String
+  newStatus   String?  // if this comment changed the status
+  createdAt   DateTime @default(now())
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  displayName  String
+  role         String   @default("admin") // "admin" | "super-admin" | "ward-officer"
+  assignedWard String?  // for ward-officer role only
+  createdAt    DateTime @default(now())
+}
+
+model Notification {
+  id           String   @id @default(cuid())
+  type         String   // "new-issue" | "status-change" | "broadcast" | "duplicate-flag"
+  title        String
+  message      String
+  targetRole   String   @default("admin") // "admin" | "super-admin" | "ward-officer"
+  targetWard   String?  // null = all wards
+  relatedIssueId String?
+  read         Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
